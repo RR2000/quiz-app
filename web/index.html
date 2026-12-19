@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quiz</title>
+<meta name="description" content="Allenamento per il TOLC-PSI e per l'esame di Informatica, in stile quiz della patente.">
+<meta name="theme-color" content="#f3f3f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e12" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quiz">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/ds/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ds/tokens.css">
+<link rel="stylesheet" href="/ds/base.css">
+<link rel="stylesheet" href="/css/app.css">
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#view">Vai al contenuto</a>
+<header class="bar" id="bar">
+  <div class="bar__in">
+    <button class="icon-btn" id="back" type="button" hidden aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <a class="brand" id="brand" href="#/"><img src="/icons/favicon.svg" alt="" width="28" height="28"><span>Quiz</span></a>
+    <p class="bar__title" id="bar-title"></p>
+    <span class="env" id="env" hidden></span>
+  </div>
+</header>
+<main id="view" tabindex="-1">
+  <div class="loading" role="status"><span class="ds-spinner" aria-hidden="true"></span> Caricamento...</div>
+</main>
+<div id="live" class="ds-sr-only" aria-live="polite" aria-atomic="true"></div>
+<div id="alert-live" class="ds-sr-only" aria-live="assertive" aria-atomic="true"></div>
+<noscript><p class="noscript">Per usare il quiz serve JavaScript.</p></noscript>
+</body>
+</html>

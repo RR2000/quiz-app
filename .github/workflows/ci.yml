@@ -1,0 +1,102 @@
+name: CI
+
+# PRs and main: the browser tests (Playwright) against the real backend (RR2000/quiz-backend, main) on a real Postgres,
+# with the fake Zitadel of the backend tests: WebKit at iPhone 15 and iPhone 16 Pro Max size, desktop Chromium, axe in
+# light and dark. main: image ghcr.io/rr2000/quiz-app, :sha-<commit> and :main. PRs: the image is built, not pushed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: quiz
+          POSTGRES_PASSWORD: quiz
+          POSTGRES_DB: quiz
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quiz" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      QUIZ_BACKEND_DIR: ${{ github.workspace }}/quiz-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: RR2000/quiz-backend
+          ref: main
+          path: quiz-backend
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: quiz-backend/requirements-dev.txt
+      - run: pip install -r quiz-backend/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit chromium
+      - run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  image:
+    needs: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          load: ${{ github.event_name != 'push' }}
+          tags: |
+            ghcr.io/rr2000/quiz-app:${{ steps.tag.outputs.tag }}
+            ghcr.io/rr2000/quiz-app:main
+          labels: |
+            org.opencontainers.image.source=https://github.com/RR2000/quiz-app
+            org.opencontainers.image.description=quiz-app: the pages of quiz.raoulrondinella.dev (nginx)
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # PRs: nginx accepts the configuration and serves the page
+      - if: github.event_name != 'push'
+        run: |
+          docker run -d --name web -p 8081:80 --add-host api:127.0.0.1 ghcr.io/rr2000/quiz-app:main
+          for i in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 1; done
+          curl -sf http://127.0.0.1:8081/ | grep -q '<main id="view"'
+          curl -sfI http://127.0.0.1:8081/ | grep -qi 'content-security-policy'
+          docker logs web
+          docker rm -f web

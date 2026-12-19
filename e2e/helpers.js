@@ -51,8 +51,7 @@ export async function dockOnScreen(page) {
 
 export async function axe(page, label) {
   for (const scheme of ['light', 'dark']) {
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.waitForTimeout(100);
+    await settle(page, scheme);
     const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const bad = res.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
     expect(bad, `axe ${label} (${scheme})`).toEqual([]);
@@ -63,9 +62,7 @@ export async function axe(page, label) {
 export async function shot(page, name) {
   if (!process.env.SHOTS) return;
   for (const scheme of ['light', 'dark']) {
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.waitForTimeout(100);
-    await page.waitForTimeout(150);
+    await settle(page, scheme);
     await page.screenshot({ path: `e2e/shots/${test_project(page)}-${name}-${scheme}.png`, fullPage: false });
   }
   await page.emulateMedia({ colorScheme: null });
@@ -74,4 +71,14 @@ export async function shot(page, name) {
 function test_project(page) {
   const vp = page.viewportSize();
   return `${vp.width}x${vp.height}`;
+}
+
+// switch light/dark and wait until the page has really repainted (body colour of the design-system tokens), without
+// transitions: axe must not measure colours halfway
+async function settle(page, scheme) {
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  const bg = scheme === 'dark' ? 'rgb(14, 14, 18)' : 'rgb(243, 243, 246)';
+  await page.waitForFunction((want) => getComputedStyle(document.body).backgroundColor === want, bg);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForTimeout(250);
 }
